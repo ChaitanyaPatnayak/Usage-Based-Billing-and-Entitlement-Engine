@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Java / Maven
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.log
+
+# Node / Frontend / SDK / AIConnect
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Local runtime state & logs
+.local-pg/
+.local-pids.json
+.local-logs/
+dist-test/
+demos/aiconnect/server/data/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
