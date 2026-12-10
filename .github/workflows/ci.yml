@@ -1,0 +1,158 @@
+name: Billing Engine CI
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Spring Boot + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: billing_test
+          POSTGRES_PASSWORD: billing_test_password
+          POSTGRES_DB: billing_engine_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U billing_test -d billing_engine_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and run backend tests against PostgreSQL 16
+        working-directory: backend
+        env:
+          TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/billing_engine_test
+          TEST_DB_USERNAME: billing_test
+          TEST_DB_PASSWORD: billing_test_password
+        run: |
+          chmod +x mvnw
+          ./mvnw -B package
+
+      - name: Upload packaged backend JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/billing-engine-backend-*.jar
+          retention-days: 1
+
+  node-packages:
+    name: SDK, Main Frontend & AIConnect
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build and test @billing-engine/sdk
+        working-directory: sdk
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Build and test Main Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Build and test AIConnect Server
+        working-directory: demos/aiconnect/server
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+      - name: Build AIConnect Web UI
+        working-directory: demos/aiconnect/web
+        run: |
+          npm ci
+          npm run build
+
+  browser-e2e:
+    name: Full-Stack Browser E2E (Playwright)
+    needs: [backend, node-packages]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: billing_test
+          POSTGRES_PASSWORD: billing_test_password
+          POSTGRES_DB: billing_engine_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U billing_test -d billing_engine_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download backend JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target
+
+      - name: Install and build JS workspaces
+        run: |
+          (cd sdk && npm ci && npm run build)
+          (cd frontend && npm ci)
+          (cd demos/aiconnect/server && npm ci && npm run build)
+          (cd demos/aiconnect/web && npm ci)
+          (cd e2e && npm ci && npx playwright install chromium --with-deps)
+
+      - name: Run Playwright E2E suite
+        working-directory: e2e
+        env:
+          TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/billing_engine_test
+          DB_USERNAME: billing_test
+          DB_PASSWORD: billing_test_password
+        run: npm test
+
+      - name: Upload Playwright failure traces & screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: e2e/test-results/
+          retention-days: 3
