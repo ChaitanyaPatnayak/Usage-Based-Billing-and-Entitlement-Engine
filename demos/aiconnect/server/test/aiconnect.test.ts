@@ -374,24 +374,36 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
     return { status: res.status, json: JSON.parse(text) };
   }
 
-  // 1. Register Alice & Bob (both upserted via SDK; hardLimit = 2 on fake Free tier)
+  // 0. Reject client-supplied externalCustomerId hijacking attempt during public registration
+  const spoofReg = await callApi('/aiconnect/api/auth/register', 'POST', {
+    name: 'Attacker',
+    email: 'attacker@example.com',
+    password: 'Password123!',
+    externalCustomerId: 'victim_billing_id',
+  });
+  assert.equal(spoofReg.status, 403);
+  assert.equal(spoofReg.json.error.code, 'CLIENT_EXTERNAL_ID_FORBIDDEN');
+
+  // 1. Register Alice & Bob (server assigns isolated externalCustomerIds; hardLimit = 2 on fake Free tier)
   const regAlice = await callApi('/aiconnect/api/auth/register', 'POST', {
     name: 'Alice',
     email: 'alice@example.com',
     password: 'Password123!',
-    externalCustomerId: 'alice-ext',
   });
   assert.equal(regAlice.status, 201);
   const aliceToken = regAlice.json.data.accessToken as string;
+  const aliceExtId = regAlice.json.data.user.externalCustomerId as string;
+  assert.ok(aliceExtId.startsWith('aic_'));
 
   const regBob = await callApi('/aiconnect/api/auth/register', 'POST', {
     name: 'Bob',
     email: 'bob@example.com',
     password: 'Password123!',
-    externalCustomerId: 'bob-ext',
   });
   assert.equal(regBob.status, 201);
   const bobToken = regBob.json.data.accessToken as string;
+  const bobExtId = regBob.json.data.user.externalCustomerId as string;
+  assert.notEqual(aliceExtId, bobExtId);
 
   // 2. Restricted entitlement rejected cleanly (`advanced_ai` disabled on free-tier)
   const deniedFeat = await callApi(
@@ -402,7 +414,7 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
   );
   assert.equal(deniedFeat.status, 403);
   assert.equal(deniedFeat.json.error.code, 'FEATURE_NOT_ENTITLED');
-  assert.equal(fakeBilling.customers.get('alice-ext')!.used, 0);
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.used, 0);
 
   // 3. Reservation release on simulated AI failure (usage must stay 0 & reserved must return to 0)
   const simFail = await callApi(
@@ -414,8 +426,8 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
   assert.equal(simFail.status, 500);
   assert.equal(simFail.json.error.code, 'AI_PROCESSING_FAILED');
   assert.equal(simFail.json.data.reservationReleased, true);
-  assert.equal(fakeBilling.customers.get('alice-ext')!.used, 0);
-  assert.equal(fakeBilling.customers.get('alice-ext')!.reserved, 0);
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.used, 0);
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.reserved, 0);
 
   // 4. Successful chat request + idempotent retry (billed only once!)
   const okChat1 = await callApi(
@@ -426,7 +438,7 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
   );
   assert.equal(okChat1.status, 200);
   assert.equal(okChat1.json.data.assistantMessage.billingReceipt.consumedQuantity, 1);
-  assert.equal(fakeBilling.customers.get('alice-ext')!.used, 1);
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.used, 1);
 
   const okRetry1 = await callApi(
     '/aiconnect/api/chat',
@@ -436,19 +448,18 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
   );
   assert.equal(okRetry1.status, 200);
   assert.equal(okRetry1.json.data.duplicate, true);
-  assert.equal(fakeBilling.customers.get('alice-ext')!.used, 1);
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.used, 1);
 
-  // 5. Commit recovery after 503? Note BillingEngineClient retries 503 up to 3x automatically;
-  // consume 2nd (and final) unit of Alice's quota, verify 3rd is blocked by QUOTA_EXCEEDED!
+  // 5. Consume 2nd (and final) unit of Alice's quota with spoofed externalCustomerId, verify 3rd is blocked by QUOTA_EXCEEDED!
   const okChat2 = await callApi(
     '/aiconnect/api/chat',
     'POST',
-    { prompt: 'Second request', mode: 'basic', requestId: 'req-ok-2', externalCustomerId: 'bob-ext' }, // spoofed extId ignored!
+    { prompt: 'Second request', mode: 'basic', requestId: 'req-ok-2', externalCustomerId: bobExtId },
     aliceToken
   );
   assert.equal(okChat2.status, 200);
-  assert.equal(fakeBilling.customers.get('alice-ext')!.used, 2);
-  assert.equal(fakeBilling.customers.get('bob-ext')!.used, 0, 'Spoofed externalCustomerId MUST NOT charge Bob');
+  assert.equal(fakeBilling.customers.get(aliceExtId)!.used, 2);
+  assert.equal(fakeBilling.customers.get(bobExtId)!.used, 0, 'Spoofed externalCustomerId MUST NOT charge Bob');
 
   const quotaHit = await callApi(
     '/aiconnect/api/chat',
@@ -465,7 +476,7 @@ test('AIConnect full lifecycle: chat metering, entitlement/quota rejection, fail
   assert.equal(bobConvs.json.data.length, 0);
 
   // 8. Prepaid insufficient credits (402) and uncertain commit -> safe retry recovery
-  const bobState = fakeBilling.customers.get('bob-ext')!;
+  const bobState = fakeBilling.customers.get(bobExtId)!;
   bobState.billingMode = 'PREPAID';
   bobState.hardLimit = null;
   bobState.walletBalance = 0;

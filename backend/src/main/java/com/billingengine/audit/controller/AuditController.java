@@ -34,8 +34,9 @@ public class AuditController {
             @RequestParam(defaultValue = "25") int size
     ) {
         applicationService.getOwnedApplication(principal.id(), appId);
+        int boundedPage = Math.max(page, 0);
         int boundedSize = Math.min(Math.max(size, 1), 100);
-        Page<AuditLogDto> result = auditService.listForApplication(appId, PageRequest.of(page, boundedSize))
+        Page<AuditLogDto> result = auditService.listForApplication(appId, PageRequest.of(boundedPage, boundedSize))
                 .map(AuditLogDto::from);
         return ApiResponse.ok(new PagedAuditLogs(
                 result.getContent(),

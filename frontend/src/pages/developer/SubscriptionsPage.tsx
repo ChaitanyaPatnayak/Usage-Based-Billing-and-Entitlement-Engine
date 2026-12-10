@@ -45,14 +45,14 @@ export function SubscriptionsPage() {
       setSubscriptions(subList);
       setCustomers(custList);
       setPlans(planList);
-      if (custList.length > 0 && !customerId) setCustomerId(custList[0].id);
-      if (planList.length > 0 && !planId) setPlanId(planList[0].id);
+      if (custList.length > 0) setCustomerId((prev) => prev || custList[0].id);
+      if (planList.length > 0) setPlanId((prev) => prev || planList[0].id);
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [api, selectedAppId, customerId, planId]);
+  }, [api, selectedAppId]);
 
   useEffect(() => {
     void loadAll();

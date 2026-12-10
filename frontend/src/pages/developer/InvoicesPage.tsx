@@ -44,19 +44,16 @@ export function InvoicesPage() {
       ]);
       setCustomers(custList);
       setInvoices(invList);
-      if (custList.length > 0 && !genCustomerId) {
-        setGenCustomerId(custList[0].id);
+      if (custList.length > 0) {
+        setGenCustomerId((prev) => prev || custList[0].id);
       }
-      if (selectedInvoice) {
-        const refreshed = invList.find((i) => i.id === selectedInvoice.id) ?? null;
-        setSelectedInvoice(refreshed);
-      }
+      setSelectedInvoice((prev) => (prev ? invList.find((i) => i.id === prev.id) ?? null : null));
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [api, selectedAppId, filterCustomerId, genCustomerId, selectedInvoice]);
+  }, [api, selectedAppId, filterCustomerId]);
 
   useEffect(() => {
     void loadData();

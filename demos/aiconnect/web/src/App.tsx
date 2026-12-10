@@ -31,7 +31,6 @@ export default function App() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [externalCustomerId, setExternalCustomerId] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -94,7 +93,6 @@ export default function App() {
               name: name.trim(),
               email: email.trim(),
               password,
-              externalCustomerId: externalCustomerId.trim() || undefined,
             });
       localStorage.setItem(SESSION_KEY, JSON.stringify(res));
       setSession(res);
@@ -192,31 +190,17 @@ export default function App() {
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             {authTab === 'register' && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Alice Sharma"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    External Customer ID (optional — links existing Billing Engine customer)
-                  </label>
-                  <input
-                    type="text"
-                    value={externalCustomerId}
-                    onChange={(e) => setExternalCustomerId(e.target.value)}
-                    placeholder="leave blank to auto-generate"
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 font-mono text-xs text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
-                  />
-                </div>
-              </>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Alice Sharma"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                />
+              </div>
             )}
 
             <div>

@@ -308,15 +308,16 @@ public class PrepaidWalletService implements PrepaidHoldPort {
     }
 
     private WalletSummaryResponse buildSummary(UUID appId, UUID customerId, int page, int size) {
+        int boundedPage = Math.max(page, 0);
         int boundedSize = Math.min(Math.max(size, 1), 100);
         Optional<CreditWallet> walletOpt = walletRepository.findByApplicationIdAndCustomerId(appId, customerId);
         if (walletOpt.isEmpty()) {
             Application app = applicationRepository.findById(appId).orElseThrow();
             BigDecimal zero = BigDecimal.ZERO.setScale(4, RoundingMode.HALF_UP);
-            return new WalletSummaryResponse(null, customerId, app.getCurrency(), zero, zero, zero, List.of(), page, boundedSize, 0);
+            return new WalletSummaryResponse(null, customerId, app.getCurrency(), zero, zero, zero, List.of(), boundedPage, boundedSize, 0);
         }
         CreditWallet wallet = walletOpt.get();
-        Page<WalletTransaction> txPage = txRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId(), PageRequest.of(page, boundedSize));
+        Page<WalletTransaction> txPage = txRepository.findByWalletIdOrderByCreatedAtDesc(wallet.getId(), PageRequest.of(boundedPage, boundedSize));
         return new WalletSummaryResponse(
                 wallet.getId(),
                 customerId,

@@ -82,8 +82,9 @@ public class UsageQueryService {
     @Transactional(readOnly = true)
     public PagedUsageEvents listEventsForDeveloper(UUID developerId, UUID appId, UUID customerId, int page, int size) {
         applicationService.getOwnedApplication(developerId, appId);
+        int boundedPage = Math.max(page, 0);
         int boundedSize = Math.min(Math.max(size, 1), 100);
-        PageRequest pageable = PageRequest.of(page, boundedSize);
+        PageRequest pageable = PageRequest.of(boundedPage, boundedSize);
 
         Page<UsageEvent> eventsPage = customerId != null
                 ? eventRepository.findByApplicationIdAndCustomerIdOrderByReceivedAtDesc(appId, customerId, pageable)
@@ -96,9 +97,10 @@ public class UsageQueryService {
     public PagedUsageEvents listEventsForCustomerPortal(UUID appId, UUID customerId, int page, int size) {
         customerRepository.findByIdAndApplicationId(customerId, appId)
                 .orElseThrow(() -> BillingException.notFound("CUSTOMER_NOT_FOUND", "Customer not found"));
+        int boundedPage = Math.max(page, 0);
         int boundedSize = Math.min(Math.max(size, 1), 100);
         Page<UsageEvent> eventsPage = eventRepository.findByApplicationIdAndCustomerIdOrderByReceivedAtDesc(
-                appId, customerId, PageRequest.of(page, boundedSize)
+                appId, customerId, PageRequest.of(boundedPage, boundedSize)
         );
         return mapPagedEvents(appId, eventsPage);
     }

@@ -65,15 +65,15 @@ export function CustomersPage() {
       ]);
       setCustomers(custList);
       setPlans(planList);
-      if (planList.length > 0 && !assignPlanId) {
-        setAssignPlanId(planList[0].id);
+      if (planList.length > 0) {
+        setAssignPlanId((prev) => prev || planList[0].id);
       }
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [api, selectedAppId, assignPlanId]);
+  }, [api, selectedAppId]);
 
   useEffect(() => {
     setSelectedCustomer(null);
