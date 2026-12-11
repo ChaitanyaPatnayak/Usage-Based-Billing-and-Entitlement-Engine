@@ -62,11 +62,15 @@ test.describe.serial('Usage-Based Billing & Entitlement Engine Full Browser E2E'
 
   async function ensureDeveloperSession(page: Page) {
     await page.goto('/developer/overview');
-    if (page.url().includes('/developer/login')) {
-      await page.locator('#dev-email').fill(devEmail);
+    const loginEmail = page.locator('#dev-email');
+    const devNav = page.locator('aside:visible nav');
+    await expect(loginEmail.or(devNav)).toBeVisible();
+    if (await loginEmail.isVisible()) {
+      await loginEmail.fill(devEmail);
       await page.locator('#dev-password').fill(devPassword);
       await page.getByRole('button', { name: 'Sign In' }).click();
       await expect(page).toHaveURL(/\/developer\/overview/);
+      await expect(devNav).toBeVisible();
     }
   }
 
