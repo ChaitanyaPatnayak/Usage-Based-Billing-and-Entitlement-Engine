@@ -95,6 +95,14 @@ public class CustomerService {
     public CustomerResponse upsertFromSdk(UUID appId, UUID apiKeyId, SdkUpsertCustomerRequest req) {
         String externalId = req.externalCustomerId().trim();
         String normalizedEmail = normalizeEmail(req.email());
+        if (normalizedEmail != null) {
+            customerRepository.findByApplicationIdAndEmailIgnoreCase(appId, normalizedEmail)
+                    .filter(existing -> !existing.getExternalCustomerId().equals(externalId))
+                    .ifPresent(conflict -> {
+                        throw BillingException.conflict("CUSTOMER_EMAIL_EXISTS",
+                                "A customer with this email already exists in this application");
+                    });
+        }
         String passwordHash = req.portalPassword() != null ? passwordEncoder.encode(req.portalPassword()) : null;
         Instant now = Instant.now();
 

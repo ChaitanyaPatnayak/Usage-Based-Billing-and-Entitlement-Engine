@@ -4,7 +4,6 @@
 
 # Java / Maven
 backend/target/
-backend/.mvn/wrapper/maven-wrapper.jar
 *.class
 *.log
 
@@ -21,6 +20,8 @@ build/
 .local-logs/
 dist-test/
 demos/aiconnect/server/data/
+e2e/test-results/
+e2e/playwright-report/
 
 # IDE / OS
 .idea/

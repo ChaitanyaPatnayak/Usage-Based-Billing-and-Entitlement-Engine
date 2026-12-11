@@ -37,17 +37,25 @@ export function createAiConnectApp(deps: AppDependencies) {
   });
 
   /**
-   * Registers an AIConnect user and ensures a corresponding customer exists in the Billing Engine via SDK.
-   * Never accepts or returns any Billing Engine API key.
+   * Registers an AIConnect user and creates a fresh Billing Engine customer via SDK.
+   * Security rule: NEVER allows client-supplied externalCustomerId during public self-registration
+   * so one user cannot link themselves to or overwrite another customer's billing identity.
    */
   app.post('/aiconnect/api/auth/register', async (req: Request, res: Response) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const requestedExtId =
-      typeof req.body?.externalCustomerId === 'string' && req.body.externalCustomerId.trim()
-        ? req.body.externalCustomerId.trim()
-        : '';
+
+    if (typeof req.body?.externalCustomerId === 'string' && req.body.externalCustomerId.trim().length > 0) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: 'CLIENT_EXTERNAL_ID_FORBIDDEN',
+          message: 'Client-supplied externalCustomerId is not allowed during self-registration',
+        },
+      });
+      return;
+    }
 
     if (!email || !name || password.length < 8) {
       res.status(400).json({
@@ -68,8 +76,7 @@ export function createAiConnectApp(deps: AppDependencies) {
       return;
     }
 
-    const externalCustomerId =
-      requestedExtId || `aiconnect_${email.replace(/[^a-z0-9]/g, '_').slice(0, 48)}_${randomUUID().slice(0, 6)}`;
+    const externalCustomerId = `aic_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     try {
       await billingClient.upsertCustomer({

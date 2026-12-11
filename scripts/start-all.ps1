@@ -58,6 +58,9 @@ for ($i = 0; $i -lt 20; $i++) {
 }
 if (-not $pgReady) {
     Write-Host "PostgreSQL 16 failed to become ready." -ForegroundColor Red
+    if ($pgKeepAlive -and $pgKeepAlive.Id) {
+        cmd.exe /c "taskkill /PID $($pgKeepAlive.Id) /T /F >nul 2>&1"
+    }
     exit 1
 }
 Write-Host "PostgreSQL 16 ready on 127.0.0.1:5432." -ForegroundColor Green
@@ -95,8 +98,11 @@ if (-not $SkipAiConnect) {
     $hasValidKey = $false
     if (Test-Path $aiEnvFile) {
         $keyLine = Get-Content $aiEnvFile | Where-Object { $_ -match '^AICONNECT_API_KEY=' } | Select-Object -First 1
-        if ($keyLine -and ($keyLine -notmatch 'replace_with_api_key')) {
-            $hasValidKey = $true
+        if ($keyLine -match '^AICONNECT_API_KEY=(.+)$') {
+            $keyVal = $Matches[1].Trim().Trim('"').Trim("'")
+            if ($keyVal -and ($keyVal -notmatch 'replace_with_api_key')) {
+                $hasValidKey = $true
+            }
         }
     }
 

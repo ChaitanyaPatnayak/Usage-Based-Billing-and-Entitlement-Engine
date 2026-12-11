@@ -30,3 +30,5 @@ if (Test-Path $PidFile) {
     Write-Host "Tracked PIDs ($PidFile):" -ForegroundColor Gray
     Get-Content $PidFile | Write-Host
 }
+$global:LASTEXITCODE = 0
+exit 0

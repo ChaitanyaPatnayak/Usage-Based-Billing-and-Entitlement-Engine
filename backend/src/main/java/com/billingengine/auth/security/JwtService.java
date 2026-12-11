@@ -65,10 +65,17 @@ public class JwtService {
                 claims.get("principalType", String.class)
         );
         String role = claims.get("role", String.class);
+        String expectedRole = type == AuthPrincipal.PrincipalType.DEVELOPER ? "ROLE_DEVELOPER" : "ROLE_CUSTOMER";
+        if (!expectedRole.equals(role)) {
+            throw new IllegalArgumentException("JWT role claim mismatch");
+        }
         String email = claims.get("email", String.class);
         String appIdRaw = claims.get("appId", String.class);
         UUID appId = appIdRaw != null ? UUID.fromString(appIdRaw) : null;
+        if (type == AuthPrincipal.PrincipalType.CUSTOMER && appId == null) {
+            throw new IllegalArgumentException("Customer JWT missing appId");
+        }
 
-        return new AuthPrincipal(type, id, appId, email, role);
+        return new AuthPrincipal(type, id, appId, email, expectedRole);
     }
 }

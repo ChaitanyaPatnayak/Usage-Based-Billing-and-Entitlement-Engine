@@ -53,6 +53,8 @@ export function loadConfig(): AiConnectConfig {
     appSlug: process.env.AICONNECT_APP_SLUG ?? 'aiconnect',
     metricCode: process.env.AICONNECT_METRIC_CODE ?? 'api_requests',
     billingPortalUrl: process.env.AICONNECT_BILLING_PORTAL_URL ?? 'http://localhost:5173/portal/login',
-    storePath: path.resolve(process.cwd(), 'data', 'aiconnect-store.json'),
+    storePath: path.resolve(
+      process.env.AICONNECT_STORE_PATH ?? path.resolve(process.cwd(), 'data', 'aiconnect-store.json')
+    ),
   };
 }
