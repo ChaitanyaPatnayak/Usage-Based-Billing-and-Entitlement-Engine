@@ -177,7 +177,10 @@ test.describe.serial('Usage-Based Billing & Entitlement Engine Full Browser E2E'
 
     // Generate & Finalize Postpaid Invoice for Alice (₹10.00 base price)
     await navLink(page, 'Invoices');
-    const invForm = page.locator('form');
+    await expect(page).toHaveURL(/\/developer\/invoices/);
+    const invForm = page.locator('form', {
+      has: page.getByRole('heading', { name: 'Generate Billing-Period Invoice' }),
+    });
     await invForm.locator('select').selectOption({ label: `Alice E2E (cust_alice_${sfx})` });
     await invForm.locator('input[type="checkbox"]').check();
     await page.getByRole('button', { name: 'Generate Invoice' }).click();
